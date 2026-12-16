@@ -1,0 +1,13 @@
+PIEMU BETA 0.2.0-beta1
+
+1) Extraia o conteúdo deste ZIP dentro de ~/PiEmu (não dentro de outra subpasta).
+2) Confira os arquivos:
+   cd ~/PiEmu
+   bash scripts/check-structure.sh
+3) Faça commit e push:
+   git add .
+   git commit -m "feat: add PiEmu beta Android frontend"
+   git push origin main
+4) No GitHub, abra Actions e baixe o artefato do workflow PiEmu Android Beta.
+
+IMPORTANTE: esta beta compila o aplicativo, gerencia imagens importadas e salva configurações. O motor QEMU ainda não está integrado, então ela ainda não inicializa Raspberry Pi OS nem outros sistemas convidados.

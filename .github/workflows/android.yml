@@ -1,0 +1,67 @@
+name: PiEmu Android Beta
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: piemu-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: 1 - Checkout PiEmu source
+        uses: actions/checkout@v4
+
+      - name: 2 - Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 3 - Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 4 - Install SDK, NDK and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: 5 - Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: 6 - Validate project structure
+        run: bash scripts/check-structure.sh
+
+      - name: 7 - Compile Java, C++20 and APK
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: 8 - Verify APK output
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+          sha256sum "$APK"
+
+      - name: 9 - Upload PiEmu beta APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PiEmu-0.2.0-beta1-arm64-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
