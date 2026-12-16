@@ -16,7 +16,7 @@ This beta establishes the app shell, image library, import flow, settings, and t
 - Settings UI for guest RAM, CPU core count, HUD preference, and keep-screen-awake preference.
 - Host device CPU and battery indicators in the header.
 - C++20 JNI board-info layer.
-- GitHub Actions workflow that builds an arm64-v8a debug APK and uploads it as an artifact.
+- GitHub Actions workflow that builds one universal debug APK containing both `armeabi-v7a` (ARM32) and `arm64-v8a` (ARM64) native libraries, then verifies both are packaged.
 
 ## Not implemented yet
 
@@ -51,8 +51,10 @@ Compatibility of a specific OS image with QEMU's emulated board still needs to b
 2. Open the repository's **Actions** tab.
 3. Select **PiEmu Android Beta**.
 4. Open the latest successful run.
-5. Download the artifact named `PiEmu-0.2.0-beta1-arm64-debug`.
-6. Extract the artifact and install `app-debug.apk` on an arm64 Android device.
+5. Download the artifact named `PiEmu-0.2.0-beta1-arm32-arm64-debug`.
+6. Extract the artifact and install `app-debug.apk` on an ARM32 or ARM64 Android device.
+
+The APK is a **universal ARM build**: it contains both native ABIs, and Android loads the matching `libpiemu.so` for the device. Its size is not a measure of emulation capability: this beta does not bundle QEMU or a guest operating-system image yet, so its native library is still very small.
 
 The workflow can also be started manually with **Run workflow**.
 
