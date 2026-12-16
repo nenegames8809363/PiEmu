@@ -1,85 +1,69 @@
-# PiEmu 0.2.0-beta1
+# PiEmu 0.3.0-beta1
 
 PiEmu is an experimental Android frontend for a Raspberry Pi 3 Model B emulator.
-This beta establishes the app shell, image library, import flow, settings, and the native C++20 board-information layer.
+This beta adds the Android-side QEMU engine package manager and defines the package contract for a future **upstream QEMU Android ARM64 port**.
 
-> **Important beta limitation:** this APK does not yet boot guest operating systems. The QEMU `raspi3b` system backend is researched and documented, but is not linked into the Android app yet. The Start button deliberately reports this instead of pretending that a guest boot occurred.
+> **Important:** this beta does not contain a QEMU Android binary and does not boot guest operating systems yet. The installer is real and validates downloads, but the release asset is intentionally not considered ready until an upstream QEMU build has passed the Android device checks documented in `docs/QEMU_ANDROID_PORT.md`.
 
-## What works in this beta
+## What works
 
-- Dark, compact home screen based on the supplied PiEmu sketch.
-- Raspberry Pi logo used for app branding and launcher icon.
-- Import through Android's Storage Access Framework.
-- Persisted read permission and library cards across app restarts.
-- No duplicate copy of large `.img` files: the app keeps the original document URI.
-- Card details, file size, format label, and remove-from-library action (long-press a card or use Details).
-- Settings UI for guest RAM, CPU core count, HUD preference, and keep-screen-awake preference.
-- Host device CPU and battery indicators in the header.
-- C++20 JNI board-info layer.
-- GitHub Actions workflow that builds one universal debug APK containing both `armeabi-v7a` (ARM32) and `arm64-v8a` (ARM64) native libraries, then verifies both are packaged.
+- Dark home screen and Raspberry Pi branding.
+- ARM32 (`armeabi-v7a`) and ARM64 (`arm64-v8a`) app/native-core APK build targets.
+- Android Storage Access Framework import with persisted read permissions.
+- Library cards, file metadata, details and removal.
+- Settings for guest RAM/core preferences, HUD and keep-screen-awake.
+- Host CPU and battery indicators.
+- C++20 JNI board-information layer.
+- QEMU engine installation dialog with download progress, cancellation, safe ZIP extraction, ARM64 manifest validation, executable SHA-256 validation, `raspi3b` declaration check and `--version` launch check.
+- Separate engine package layout and packaging script for an already successful Android QEMU build.
 
-## Not implemented yet
+## Not ready yet
 
-- QEMU system emulation inside the Android APK.
-- Guest boot, SD controller integration, display/framebuffer output, input, audio, USB, networking, or snapshots.
-- Decompression of `.xz`, `.gz`, or `.zip` imports.
-- Automatic detection that a selected image is a valid Raspberry Pi boot image.
+- A working upstream QEMU binary compiled for Android/Bionic.
+- QEMU main-loop/JNI integration and guest start/stop/pause.
+- Serial console and graphical framebuffer output.
+- Direct block-device access from Android document URIs without copying images.
+- Confirmed boot of Raspberry Pi OS images.
 
-The library can currently store references to `.img`, `.img.xz`, `.img.gz`, `.iso`, `.qcow2`, `.elf`, `.bin`, and `.zip` files. Importing a file does not mean that the current beta can boot it.
+The app deliberately does not claim that an imported image has booted. The first QEMU host engine target is ARM64 only; ARM32 APK support does not imply an ARM32 QEMU engine.
 
-## Target board
+## Engine installation
 
-- Raspberry Pi 3 Model B
-- Broadcom BCM2837
-- Four ARM Cortex-A53 CPU cores
-- ARMv8-A / AArch64
-- 1 GiB target RAM
+The app expects a separately published GitHub release asset:
 
-## Get an operating system image
+`piemu-qemu-android-arm64.zip`
 
-Use the official Raspberry Pi OS downloads page:
+at the URL configured in `QemuEngineManager.java`. The ZIP must contain:
 
-<https://www.raspberrypi.com/software/operating-systems/>
+```text
+engine.json
+bin/qemu-system-aarch64
+lib/*.so   # only if required
+```
 
-Raspberry Pi OS Lite (64-bit) is listed by Raspberry Pi as compatible with the Pi 3B. Download it separately, then import the image into PiEmu. It is not bundled into the APK because the image is hundreds of megabytes and requires several gigabytes of storage after expansion.
+`engine.json` must declare `version`, `abi: arm64-v8a`, `machine: raspi3b` and `qemuSha256`. The installer rejects unsafe archive paths and refuses to report success if the binary cannot run `--version`.
 
-Compatibility of a specific OS image with QEMU's emulated board still needs to be tested. An image made for physical hardware is not guaranteed to boot unchanged in an emulator.
+The asset is not published by this beta because upstream QEMU does not list Android as a supported host platform. See `docs/QEMU_ANDROID_PORT.md` for the actual porting gates. Do not create a fake or Linux-host binary under this Android asset name.
 
-## Build with GitHub Actions
+## Build the Android APK
 
-1. Push this project to the `main` branch.
-2. Open the repository's **Actions** tab.
-3. Select **PiEmu Android Beta**.
-4. Open the latest successful run.
-5. Download the artifact named `PiEmu-0.2.0-beta1-arm32-arm64-debug`.
-6. Extract the artifact and install `app-debug.apk` on an ARM32 or ARM64 Android device.
+Push to `main`, then open **GitHub → Actions → PiEmu Android Beta**. Download `PiEmu-0.3.0-beta1-arm32-arm64-debug` from the successful run.
 
-The APK is a **universal ARM build**: it contains both native ABIs, and Android loads the matching `libpiemu.so` for the device. Its size is not a measure of emulation capability: this beta does not bundle QEMU or a guest operating-system image yet, so its native library is still very small.
+The workflow checks that both `lib/armeabi-v7a/libpiemu.so` and `lib/arm64-v8a/libpiemu.so` are present in the APK.
 
-The workflow can also be started manually with **Run workflow**.
-
-## Local build requirements
-
-- JDK 17
-- Android SDK Platform 35
-- Android Build Tools 35.0.0
-- Android NDK 27.2.12479018
-- CMake 3.22.1
-- Gradle 8.9
-
-Then run:
+Local requirements: JDK 17, Android SDK 35, NDK 27.2.12479018, CMake 3.22.1 and Gradle 8.9.
 
 ```bash
 bash scripts/check-structure.sh
 gradle :app:assembleDebug
 ```
 
-APK output:
+## Package a successfully built Android QEMU engine
 
-```text
-app/build/outputs/apk/debug/app-debug.apk
+Once the upstream Android port has been built and tested on an Android ARM64 device:
+
+```bash
+scripts/package-qemu-engine.sh /path/to/android-install-prefix 10.x-piemu dist/piemu-qemu-android-arm64.zip
 ```
 
-## QEMU research notes
-
-See [`docs/QEMU_BACKEND_RESEARCH.md`](docs/QEMU_BACKEND_RESEARCH.md) before starting the backend integration. Keep the backend integration as a separately testable component rather than putting emulator internals into the Activity UI.
+The script requires a working `qemu-system-aarch64 --version` and verifies that `raspi3b` appears in `-machine help` before packaging.

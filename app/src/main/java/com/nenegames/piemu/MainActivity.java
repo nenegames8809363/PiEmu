@@ -25,6 +25,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
+import android.widget.ProgressBar;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -71,6 +72,7 @@ public class MainActivity extends Activity {
     private long lastCpuTotal = -1;
     private long lastCpuIdle = -1;
     private boolean showingSettings = false;
+    private QemuEngineManager engineManager;
 
     private final Runnable metricsRunnable = new Runnable() {
         @Override public void run() {
@@ -85,6 +87,7 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         loadLibrary();
+        engineManager = new QemuEngineManager(this);
         applyKeepAwake(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("keep_awake", true));
         showHome();
         handler.post(metricsRunnable);
@@ -226,6 +229,8 @@ public class MainActivity extends Activity {
             content.addView(grid);
         }
 
+        content.addView(createEngineCard());
+
         LinearLayout sourceCard = vertical();
         sourceCard.setPadding(dp(16), dp(15), dp(16), dp(15));
         sourceCard.setBackground(rounded(PANEL, 18, Color.TRANSPARENT, 0));
@@ -239,7 +244,7 @@ public class MainActivity extends Activity {
         sourceParams.topMargin = dp(14);
         content.addView(sourceCard, sourceParams);
 
-        TextView note = label("BETA 0.2.0 · Biblioteca funcional · Motor QEMU ainda não integrado", 10, MUTED, false);
+        TextView note = label("BETA 0.3.0 · Gerenciador do motor experimental · QEMU upstream em portabilidade", 10, MUTED, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, dp(18), 0, dp(6));
         content.addView(note);
@@ -249,6 +254,98 @@ public class MainActivity extends Activity {
         root.addView(createFooter());
         setContentView(root);
         updateMetrics();
+    }
+
+    private View createEngineCard() {
+        LinearLayout card = vertical();
+        card.setPadding(dp(16), dp(15), dp(16), dp(15));
+        card.setBackground(rounded(PANEL, 18, PANEL_LIGHT, 1));
+        TextView title = label("MOTOR DE EMULAÇÃO", 13, TEXT, true);
+        TextView status = label(engineManager.isInstalled()
+                ? "QEMU instalado · versão " + engineManager.installedVersion()
+                : "QEMU upstream · ainda não instalado neste dispositivo", 12, MUTED, false);
+        status.setPadding(0, dp(5), 0, dp(12));
+        card.addView(title);
+        card.addView(status);
+        card.addView(action(engineManager.isInstalled() ? "VERIFICAR MOTOR" : "INSTALAR MOTOR QEMU",
+                GREEN, Color.WHITE, this::showEngineInstallDialog));
+        TextView detail = label("O pacote é separado do APK e só será aceito após validar arquitetura, SHA-256 e inicialização do executável.", 10, MUTED, false);
+        detail.setPadding(0, dp(10), 0, 0);
+        card.addView(detail);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(14);
+        card.setLayoutParams(params);
+        return card;
+    }
+
+    private void showEngineInstallDialog() {
+        if (engineManager.isInstalled()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Motor QEMU instalado")
+                    .setMessage("Versão do pacote: " + engineManager.installedVersion() + "\n\nO gerenciador validou o pacote e executou a verificação de versão. A inicialização completa de sistemas convidados ainda depende da integração do loop QEMU e da saída de vídeo/serial.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        if (!engineManager.isSupportedHost()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Arquitetura não suportada")
+                    .setMessage("O primeiro pacote QEMU upstream está planejado para ARM64 (arm64-v8a). O APK pode continuar instalado em ARM32, mas este motor específico não executa em hosts ARM32.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+
+        LinearLayout content = vertical();
+        content.setPadding(dp(20), dp(12), dp(20), dp(8));
+        TextView message = label("O PiEmu vai baixar o pacote do motor separadamente. O arquivo será validado antes de ser instalado.", 13, MUTED, false);
+        content.addView(message);
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(100);
+        LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(-1, dp(8));
+        progressParams.topMargin = dp(18);
+        progressParams.bottomMargin = dp(8);
+        content.addView(progress, progressParams);
+        TextView state = label("Aguardando...", 11, MUTED, false);
+        content.addView(state);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Instalar motor QEMU")
+                .setView(content)
+                .setNegativeButton("CANCELAR", (d, which) -> engineManager.cancel())
+                .create();
+        dialog.setOnCancelListener(d -> engineManager.cancel());
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(TEXT);
+
+        engineManager.install(new QemuEngineManager.Listener() {
+            @Override public void onProgress(int percent, String text) {
+                handler.post(() -> {
+                    if (isFinishing()) return;
+                    if (percent >= 0) { progress.setIndeterminate(false); progress.setProgress(percent); }
+                    else progress.setIndeterminate(true);
+                    state.setText(text);
+                });
+            }
+            @Override public void onInstalled(String version, String qemuVersion) {
+                handler.post(() -> {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Motor instalado e validado")
+                            .setMessage("Pacote: " + version + "\n" + qemuVersion + "\n\nO executável respondeu à verificação. A execução de imagens ainda está em fase de integração.")
+                            .setPositiveButton("OK", null).show();
+                    showHome();
+                });
+            }
+            @Override public void onError(String error) {
+                handler.post(() -> {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Não foi possível instalar")
+                            .setMessage(error)
+                            .setPositiveButton("ENTENDI", null).show();
+                });
+            }
+        });
     }
 
     private View createHeader() {
@@ -465,7 +562,7 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this)
                 .setTitle("Motor experimental")
-                .setMessage("Imagem selecionada: " + item.name + "\n\n" + backend + "\n\nA biblioteca e a importação já funcionam, mas esta beta ainda não inicializa sistemas convidados. O card não será marcado como iniciado.")
+                .setMessage("Imagem selecionada: " + item.name + "\n\n" + backend + "\n\n" + (engineManager.isInstalled() ? "O pacote QEMU passou pela verificação básica, mas o adaptador de execução da máquina e a saída serial/vídeo ainda não foram concluídos. O PiEmu não vai fingir que iniciou o sistema." : "Instale o motor QEMU primeiro. O suporte completo de inicialização ainda está em desenvolvimento."))
                 .setPositiveButton("ENTENDI", null)
                 .show();
     }
@@ -510,9 +607,17 @@ public class MainActivity extends Activity {
         });
         content.addView(keep);
 
+        content.addView(sectionTitle("MOTOR DE EMULAÇÃO"));
+        content.addView(infoRow("Estado", engineManager.isInstalled() ? "Instalado" : "Não instalado"));
+        content.addView(infoRow("Arquitetura do motor", "ARM64 · upstream QEMU"));
+        TextView installEngine = action("GERENCIAR MOTOR QEMU", GREEN, Color.WHITE, this::showEngineInstallDialog);
+        LinearLayout.LayoutParams engineParams = new LinearLayout.LayoutParams(-1, dp(44));
+        engineParams.bottomMargin = dp(8);
+        content.addView(installEngine, engineParams);
+
         content.addView(sectionTitle("INFORMAÇÕES"));
         content.addView(infoRow("Versão", "0.2.0-beta1"));
-        content.addView(infoRow("Motor", "QEMU ainda não integrado"));
+        content.addView(infoRow("Motor", "QEMU upstream · portabilidade Android experimental"));
         content.addView(infoRow("Núcleo nativo", safeNativeBoardInfo()));
 
         TextView reset = action("RESTAURAR PADRÕES", PANEL_LIGHT, TEXT, () -> {

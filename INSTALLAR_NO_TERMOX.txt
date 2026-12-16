@@ -1,4 +1,4 @@
-PIEMU BETA 0.2.0-beta1
+PIEMU BETA 0.3.0-beta1
 
 1) Extraia o conteúdo deste ZIP dentro de ~/PiEmu (não dentro de outra subpasta).
 2) Confira os arquivos:
@@ -6,8 +6,15 @@ PIEMU BETA 0.2.0-beta1
    bash scripts/check-structure.sh
 3) Faça commit e push:
    git add .
-   git commit -m "feat: add PiEmu beta Android frontend"
-   git push origin main
-4) No GitHub, abra Actions e baixe o artefato do workflow PiEmu Android Beta.
+   git commit -m "feat: add upstream QEMU engine manager"
+   git push
+4) No GitHub, abra Actions e baixe o artefato:
+   PiEmu-0.3.0-beta1-arm32-arm64-debug
 
-IMPORTANTE: esta beta compila o aplicativo, gerencia imagens importadas e salva configurações. O motor QEMU ainda não está integrado, então ela ainda não inicializa Raspberry Pi OS nem outros sistemas convidados.
+ESTADO DO MOTOR:
+- O app agora tem o diálogo de instalação, progresso, cancelamento e validação de pacote QEMU.
+- O pacote QEMU Android ARM64 ainda NÃO foi compilado/publicado. A URL do instalador só funcionará depois que o port upstream passar pelos testes Android e o ZIP do motor for publicado como release asset.
+- A importação de imagens continua funcionando com permissões SAF persistentes.
+- O botão INICIAR ainda informa que o backend de execução/console/vídeo não está pronto. Não marca uma imagem como inicializada sem QEMU real.
+
+Veja docs/QEMU_ANDROID_PORT.md para os critérios técnicos e scripts/package-qemu-engine.sh para empacotar uma build Android já validada.
