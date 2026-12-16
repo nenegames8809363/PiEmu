@@ -28,12 +28,16 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: 3 - Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: 3 - Set up Android SDK and accept licenses
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: 'true'
+          log-accepted-android-sdk-licenses: 'false'
+          packages: 'platform-tools'
 
-      - name: 4 - Install SDK, NDK and CMake
+      - name: 4 - Install Android platform, build tools, NDK and CMake
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          set -euo pipefail
           sdkmanager --install \
             "platforms;android-35" \
             "build-tools;35.0.0" \
@@ -53,6 +57,7 @@ jobs:
 
       - name: 8 - Verify APK output
         run: |
+          set -euo pipefail
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           ls -lh "$APK"
