@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacks(metricsRunnable);
+        if (engineManager != null) engineManager.cancel();
         super.onDestroy();
     }
 
@@ -244,7 +245,7 @@ public class MainActivity extends Activity {
         sourceParams.topMargin = dp(14);
         content.addView(sourceCard, sourceParams);
 
-        TextView note = label("BETA 0.3.0 · Gerenciador do motor experimental · QEMU upstream em portabilidade", 10, MUTED, false);
+        TextView note = label("BETA 0.3.1 · Gerenciador do motor experimental · QEMU upstream em portabilidade", 10, MUTED, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(0, dp(18), 0, dp(6));
         content.addView(note);
@@ -320,7 +321,7 @@ public class MainActivity extends Activity {
         engineManager.install(new QemuEngineManager.Listener() {
             @Override public void onProgress(int percent, String text) {
                 handler.post(() -> {
-                    if (isFinishing()) return;
+                    if (isFinishing() || isDestroyed()) return;
                     if (percent >= 0) { progress.setIndeterminate(false); progress.setProgress(percent); }
                     else progress.setIndeterminate(true);
                     state.setText(text);
@@ -328,6 +329,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onInstalled(String version, String qemuVersion) {
                 handler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     if (dialog.isShowing()) dialog.dismiss();
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("Motor instalado e validado")
@@ -338,6 +340,7 @@ public class MainActivity extends Activity {
             }
             @Override public void onError(String error) {
                 handler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     if (dialog.isShowing()) dialog.dismiss();
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("Não foi possível instalar")
@@ -480,8 +483,11 @@ public class MainActivity extends Activity {
         Uri uri = data.getData();
         try {
             getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // Some document providers do not offer persistable permissions. The import is still listed.
+        } catch (SecurityException denied) {
+            Toast.makeText(this,
+                    "Este provedor não permitiu acesso persistente. Escolha outro arquivo pelo seletor do Android.",
+                    Toast.LENGTH_LONG).show();
+            return;
         }
 
         LibraryItem item = readItem(uri);
@@ -616,7 +622,7 @@ public class MainActivity extends Activity {
         content.addView(installEngine, engineParams);
 
         content.addView(sectionTitle("INFORMAÇÕES"));
-        content.addView(infoRow("Versão", "0.2.0-beta1"));
+        content.addView(infoRow("Versão", "0.3.1-beta1"));
         content.addView(infoRow("Motor", "QEMU upstream · portabilidade Android experimental"));
         content.addView(infoRow("Núcleo nativo", safeNativeBoardInfo()));
 

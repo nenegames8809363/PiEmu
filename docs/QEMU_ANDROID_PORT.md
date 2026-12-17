@@ -2,9 +2,9 @@
 
 ## Current state
 
-PiEmu now has an Android-side engine package manager. It downloads a separately published ZIP, extracts it into the app-private directory, rejects unsafe ZIP paths, checks the declared Android ABI, verifies the SHA-256 of the executable, requires the `raspi3b` machine to be declared, marks the binary executable, and runs `qemu-system-aarch64 --version` before reporting installation success.
+PiEmu has an Android-side engine package manager. When a release URL is explicitly supplied at build time, it downloads a ZIP into app-private storage, applies download/extraction limits, rejects unsafe paths, checks the ARM64 ELF header and manifest ABI, verifies the executable SHA-256, runs `--version`, and checks `-machine help` for `raspi3b`. Installation is staged and attempts to restore the previous engine if final validation fails.
 
-**This does not mean an Android QEMU binary is included yet.** The release asset URL configured in `QemuEngineManager` must not be published until a real upstream QEMU build for Android passes the checks below. The installer deliberately reports an HTTP error if that release asset does not exist.
+**This does not mean an Android QEMU binary is included yet.** `QEMU_ENGINE_URL` is intentionally empty by default. The installer reports that no validated engine is published rather than contacting a hard-coded placeholder URL.
 
 ## Why this is a separate porting task
 
@@ -23,6 +23,8 @@ A build is not releasable until all of these are true:
 5. Run `-machine help` and confirm `raspi3b` is present.
 6. Run a small known-good bare-metal test image and verify serial output on-device.
 7. Preserve upstream license notices and publish the corresponding source/patches required by the applicable licenses.
+
+To enable the installer in a build after publishing a tested package, pass the release URL as a Gradle project property, for example `-PQEMU_ENGINE_URL=https://github.com/nenegames8809363/PiEmu/releases/download/<tag>/piemu-qemu-android-arm64.zip`. The app accepts only HTTPS release URLs from that repository.
 
 The QEMU Android package format is:
 
@@ -44,6 +46,7 @@ The packaging script refuses to create a package if the executable cannot run `-
 
 ## Remaining integration work
 
+- Complete and test the upstream QEMU Android/Bionic port. This repository still does not contain a working Android QEMU binary or a QEMU cross-build workflow.
 - Implement the in-process QEMU main-loop/JNI bridge or a supported Android process runner after the Android binary exists.
 - Connect Storage Access Framework image descriptors to QEMU's block layer without copying multi-gigabyte disk images.
 - Add a serial console, framebuffer surface, input, lifecycle handling, clean stop/pause/resume and resource limits.

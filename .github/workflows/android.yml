@@ -48,10 +48,19 @@ jobs:
       - name: 6 - Validate project structure
         run: bash scripts/check-structure.sh
 
-      - name: 7 - Compile Java, C++20 and APK
+      - name: 7 - Cross-file regression checks
+        run: bash scripts/test-project-invariants.sh
+
+      - name: 8 - Test native board model
+        run: bash scripts/test-native-core.sh
+
+      - name: 9 - Test QEMU package assembly
+        run: bash scripts/test-package-qemu-engine.sh
+
+      - name: 10 - Compile Java, C++20 and APK
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: 8 - Verify APK output
+      - name: 11 - Verify APK output
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
@@ -61,10 +70,10 @@ jobs:
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libpiemu.so'
           sha256sum "$APK"
 
-      - name: 9 - Upload PiEmu beta APK
+      - name: 12 - Upload PiEmu beta APK
         uses: actions/upload-artifact@v4
         with:
-          name: PiEmu-0.3.0-beta1-arm32-arm64-debug
+          name: PiEmu-0.3.1-beta1-arm32-arm64-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14

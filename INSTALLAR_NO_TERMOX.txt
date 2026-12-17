@@ -1,4 +1,4 @@
-PIEMU BETA 0.3.0-beta1
+PIEMU BETA 0.3.1-beta1
 
 1) Extraia o conteúdo deste ZIP dentro de ~/PiEmu (não dentro de outra subpasta).
 2) Confira os arquivos:
@@ -9,12 +9,14 @@ PIEMU BETA 0.3.0-beta1
    git commit -m "feat: add upstream QEMU engine manager"
    git push
 4) No GitHub, abra Actions e baixe o artefato:
-   PiEmu-0.3.0-beta1-arm32-arm64-debug
+   PiEmu-0.3.1-beta1-arm32-arm64-debug
 
 ESTADO DO MOTOR:
 - O app agora tem o diálogo de instalação, progresso, cancelamento e validação de pacote QEMU.
-- O pacote QEMU Android ARM64 ainda NÃO foi compilado/publicado. A URL do instalador só funcionará depois que o port upstream passar pelos testes Android e o ZIP do motor for publicado como release asset.
+- O pacote QEMU Android ARM64 ainda NÃO foi compilado/publicado. O URL do motor fica vazio por padrão; o instalador informa isso sem tentar baixar um arquivo inexistente.
 - A importação de imagens continua funcionando com permissões SAF persistentes.
 - O botão INICIAR ainda informa que o backend de execução/console/vídeo não está pronto. Não marca uma imagem como inicializada sem QEMU real.
+
+A versão 0.3.1 também adiciona limites de download/extração, validação ELF64 ARM64, teste real de -machine help e troca com rollback.
 
 Veja docs/QEMU_ANDROID_PORT.md para os critérios técnicos e scripts/package-qemu-engine.sh para empacotar uma build Android já validada.
